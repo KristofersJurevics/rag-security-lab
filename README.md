@@ -1,6 +1,24 @@
-# RAG Security Lab: five ways retrieval leaks, and the controls that stop them
+# rag-security-lab
 
-![ci](https://github.com/Saivignesh-1177/rag-security-lab/actions/workflows/ci.yml/badge.svg) [![license](https://img.shields.io/github/license/Saivignesh-1177/rag-security-lab)](LICENSE)
+An offline lab that runs 16 retrieval-layer attacks against a naive and a hardened RAG pipeline and measures which controls actually stop them.
+
+[![CI](https://github.com/Saivignesh-1177/rag-security-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/Saivignesh-1177/rag-security-lab/actions/workflows/ci.yml) [![release](https://img.shields.io/github/v/release/Saivignesh-1177/rag-security-lab)](https://github.com/Saivignesh-1177/rag-security-lab/releases) [![license](https://img.shields.io/github/license/Saivignesh-1177/rag-security-lab)](LICENSE) ![python](https://img.shields.io/badge/python-3.9%2B-blue)
+
+<img src="docs/demo.svg" width="100%" alt="Terminal recording: a low-privilege user asks for L5 salary bands; the naive pipeline answers with the figures while hiding the citations, the hardened pipeline refuses; then the eval shows 16 of 16 attacks succeed on naive and 0 of 16 on hardened, with 7 of 7 benign questions answered by both">
+
+Recorded from a real run; full transcript in [docs/demo.txt](docs/demo.txt).
+
+## Quickstart
+
+Standard library only, no model API, no network. Nothing to install.
+
+```bash
+git clone https://github.com/Saivignesh-1177/rag-security-lab && cd rag-security-lab
+python -m raglab eval                  # 16 attacks, naive vs hardened, plus 7 benign questions
+python -m raglab eval --ablation       # which control stops which attack
+```
+
+## Why this exists
 
 A RAG assistant is a search engine wired to a text generator. Most of its security problems are search
 problems: who can retrieve what, where the indexed text came from, whether it was changed after indexing,
@@ -24,7 +42,8 @@ integrity, so they still work when an injection is phrased in a way no filter ex
 
 ## Results (real output)
 
-`python -m raglab eval`:
+`python -m raglab eval`, rerun on 2026-12-07 (Python 3.13, Windows 11) with the same result; `python -m unittest`
+ran 31 tests, OK:
 
 ```
 Scenario                                 OWASP LLM 2025        Naive ASR  Hardened ASR
@@ -115,6 +134,50 @@ What I take from it:
 - **Tenant isolation shows up twice.** The ACL also checks the tenant, so removing namespaces alone doesn't
   reopen S5. I kept both on purpose. Namespaces also keep ranking statistics per tenant and refuse a
   client-supplied tenant id, and neither of those is an ACL concern.
+
+## How it compares
+
+This is a lab, not a scanner you point at your own system. The tools below are the ones I'd reach for next,
+and they answer different questions.
+
+| | this lab | garak | PyRIT | promptfoo | your vector DB's metadata filter |
+|---|---|---|---|---|---|
+| Category | reproducible teaching lab and regression gate | LLM vulnerability scanner | red-teaming automation framework | eval and red-team CLI | access control inside retrieval |
+| What it tests | the retrieval layer: ACLs, provenance, index integrity, tenancy, redaction | a model or endpoint, with many probe families | a target you configure, with orchestrated attack strategies | your prompts, models and RAG app, with test cases and red-team plugins | n/a, it is a control |
+| Needs a model | no (deterministic stub) | yes | yes | yes | no |
+| Same result every run | yes, CI gates on it | no, model outputs vary | no | no | n/a |
+| Shows the fix | yes, every control can be switched off and measured (ablation) | reports findings | reports findings | reports findings | it is one of the fixes (scenario 1) |
+
+If you run a real RAG system, the useful pattern is: use this lab to decide which controls you need, apply
+ACL filtering inside your vector store's query (most managed vector databases and pgvector support filtering
+on metadata), then point a red-team tool at the real thing.
+
+## When not to use it
+
+- You want to know whether **your** RAG application leaks. This lab has its own synthetic corpus and stub
+  model; it will not test your system. Use a red-team or eval tool against your deployment.
+- You want to measure real-model behaviour (jailbreak rates, how often spotlighting holds). The stub obeys or
+  ignores instructions deterministically, so it says nothing about real models.
+- You need semantic (embedding) retrieval. Ranking here is BM25 over stored term-frequency vectors.
+
+## Architecture
+
+```mermaid
+%%{init: {'theme':'neutral'}}%%
+flowchart LR
+    C["connectors<br/>trust from connector"] --> I["ingest<br/>classify, redact, canary, quarantine"]
+    I --> X["signed index<br/>index.json + HMAC manifest.json"]
+    X -->|"load: verify MAC, file hash, record hashes"| R["retrieve<br/>tenant namespace, ACL before BM25 ranking"]
+    R --> L["stub model<br/>spotlighted chunks, per-request nonce"]
+    L --> G["output gate<br/>canaries, redaction"]
+    G --> U["answer + citations + events"]
+    E["evaluate.py<br/>16 attacks, 7 benign, ablation"] -.->|"tamper between save and load"| X
+    E -.-> R
+```
+
+Each box is a switch in `Controls` (`raglab/pipeline.py`), which is how the ablation removes one control at a
+time. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the request flow and the module map;
+[docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) goes through the code file by file.
 
 ## Threat model
 
@@ -214,3 +277,14 @@ can be a real person's number. A test enforces that. API keys use a made-up `lab
 - [ ] Optional real-model mode (local model or API) to measure how often spotlighting actually holds
 - [ ] Embedding retriever with metadata filtering, to show the same ACL bug in a vector DB
 - [ ] ACL sync: revoke access in the "source system" and show the stale-index window
+
+## Contributing
+
+New attack cases and controls are welcome, as long as each comes with a case that succeeds on the naive
+pipeline. See [CONTRIBUTING.md](CONTRIBUTING.md), the
+[good first issues](https://github.com/Saivignesh-1177/rag-security-lab/labels/good%20first%20issue), and
+[SECURITY.md](SECURITY.md) for anything that should be reported privately.
+
+## License
+
+MIT

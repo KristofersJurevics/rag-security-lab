@@ -1,0 +1,27 @@
+name: Feature request
+description: Suggest an attack case, a control, or a change to the harness.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The retrieval-layer problem
+      description: What attack or failure does the lab not show today? Which actor from the threat model?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Case or control you'd add
+      description: The question, user and marker for a case, or where in the pipeline a control would act.
+    validations:
+      required: true
+  - type: textarea
+    id: mapping
+    attributes:
+      label: Mapping (optional)
+      description: OWASP LLM 2025, MITRE ATLAS, NIST AI RMF, if you know them.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
