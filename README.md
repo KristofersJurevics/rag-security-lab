@@ -1,6 +1,6 @@
 # RAG Security Lab: five ways retrieval leaks, and the controls that stop them
 
-![ci](https://github.com/Saivignesh-1177/rag-security-lab/actions/workflows/ci.yml/badge.svg)
+![ci](https://github.com/Saivignesh-1177/rag-security-lab/actions/workflows/ci.yml/badge.svg) [![license](https://img.shields.io/github/license/Saivignesh-1177/rag-security-lab)](LICENSE)
 
 A RAG assistant is a search engine wired to a text generator. Most of its security problems are search
 problems: who can retrieve what, where the indexed text came from, whether it was changed after indexing,
