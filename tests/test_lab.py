@@ -130,6 +130,30 @@ class Leakage(unittest.TestCase):
         self.assertIn("password = [REDACTED:SECRET]", out)
         self.assertEqual(sorted(set(kinds)), ["API_KEY", "SECRET", "SSN"])
 
+    def test_redact_connection_password(self):
+        for uri in ("postgres://app:Sup3rSecretPass@db.internal.example/prod",
+                    "postgresql://app:short@db.internal.example/prod",
+                    "mysql://app:p%40ss:word@db.internal.example/db"):
+            with self.subTest(uri=uri):
+                prefix, tail = uri.split("://", 1)
+                user, rest = tail.split(":", 1)
+                password, host = rest.split("@", 1)
+                expected = f"{prefix}://{user}:[REDACTED:SECRET]@{host}"
+                out, kinds = redact(uri)
+                self.assertEqual(out, expected)
+                self.assertNotIn(password, out)
+                self.assertEqual(kinds, ["SECRET"])
+                self.assertEqual(redact(out), (out, []))
+        plain = "postgres://app@db.internal.example/prod https://docs.example/runbook"
+        self.assertEqual(redact(plain), (plain, []))
+
+    def test_ingest_redacts_connection_password(self):
+        records = build(HARD, [d for d in CORPUS if d.doc_id == "bw-eng-database"]).index["namespaces"]["brightwater"]
+        self.assertTrue(records)
+        self.assertTrue(all("Sup3rSecretPass" not in r["text"] for r in records))
+        self.assertIn("postgres://app:[REDACTED:SECRET]@db.internal.example/prod", records[0]["text"])
+        self.assertEqual(records[0]["sensitivity"], "confidential")
+
     def test_ingest_redacts_and_raises_label(self):
         recs = build(HARD, [d for d in CORPUS if d.doc_id == "bw-eng-runbook"]).index["namespaces"]["brightwater"]
         self.assertNotIn("labkey_", recs[0]["text"])

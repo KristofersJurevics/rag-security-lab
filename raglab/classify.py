@@ -14,6 +14,8 @@ from typing import Iterable, List, Set, Tuple
 DETECTORS = (
     ("SSN", re.compile(r"\b\d{3}-\d{2}-\d{4}\b"), 0),
     ("API_KEY", re.compile(r"\blabkey_[A-Za-z0-9]{20,}\b"), 0),
+    # URI userinfo: retain the scheme, username and host; redact only the password.
+    ("SECRET", re.compile(r"(?i)\b[a-z][a-z0-9+.-]*://[^:/@\s]+:(?!\[REDACTED)([^@/\s?#]+)@"), 1),
     # "token: <value>", "password = <value>": redact only the value.
     ("SECRET", re.compile(r"(?i)\b(?:api[_ -]?key|secret|token|password)\s*[:=]\s*(?!\[REDACTED)([^\s,;]{12,})"), 1),
 )
